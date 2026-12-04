@@ -1,0 +1,33 @@
+/*
+ * tokens.css — variables de diseño de SPA ZAMA.
+ * El resto de hojas consume estas custom properties; no definen componentes.
+ * La paleta sigue la identidad visual del proyecto (fondos cálidos y verdes suaves).
+ */
+:root {
+  /* Paleta principal */
+  --color-background: #FAF8F5; /* fondo general, marfil */
+  --color-primary: #8CA392;    /* verde salvia, acentos suaves y foco */
+  --color-secondary: #DCCFC0;  /* arena, detalles y bordes activos del menú */
+  --color-accent: #4F6A57;     /* verde profundo, acciones principales y marca */
+  --color-text: #2D2D2D;       /* texto de lectura */
+
+  /* Superficies y líneas */
+  --surface: #FFFFFF;
+  --surface-soft: #F3EFE9;
+  --surface-green: #E8EDE8;
+  --border: #EAE4DC;
+  --muted: #777873;
+
+  /* Estados de interfaz (badges, avisos). No equivalen a estados de la base de datos. */
+  --success: #55785E;
+  --warning: #B88756;
+  --danger: #B7655D;
+
+  /* Forma, elevación y tipografía */
+  --shadow: 0 8px 28px rgba(55, 65, 54, .055);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --sidebar-width: 244px;
+  --font-body: "DM Sans", Arial, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+}
