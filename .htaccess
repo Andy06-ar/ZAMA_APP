@@ -1,0 +1,28 @@
+# El front (index.html) es la entrada; index.php queda para quien lo pida directo
+DirectoryIndex index.html index.php
+
+# Bloquea el acceso web a archivos sensibles
+<FilesMatch "(^\.env|^\.env\..*|\.sql|\.phar|^composer\.(json|lock)|^\.gitignore|\.md)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
+
+# Cabeceras de seguridad (requiere mod_headers)
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    # Solo recursos propios + Google Fonts (tipografías del proyecto)
+    Header always set Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'"
+    # Descomenta cuando el sitio se sirva solo por HTTPS:
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+# Las pantallas dinámicas nunca deben quedar en caché compartida
+<IfModule mod_headers.c>
+    <FilesMatch "\.php$">
+        Header set Cache-Control "no-store"
+    </FilesMatch>
+</IfModule>
