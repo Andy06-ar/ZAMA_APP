@@ -9,6 +9,7 @@
  * del dashboard son contenido ilustrativo: no se calculan con los registros.
  */
 import { $, money, dateLabel, initials, escapeHTML, todayISO, statusBadge } from "./utils.js";
+import { API_BASE, currentUser } from "./api.js";
 
 const titleMap = {dashboard:"Dashboard",clientes:"Clientes",citas:"Citas",servicios:"Servicios",empleados:"Empleados",usuarios:"Usuarios",configuracion:"Configuración"};
 
@@ -42,7 +43,7 @@ function dashboard(d) {
   for(let day=1;day<=count;day++){ const dt=new Date(year,month,day), iso=`${year}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`, has=d.citas.some(x=>x.fecha===iso); cells+=`<button class="calendar-date ${day===now.getDate()?"today":""} ${has?"has-event":""}" data-calendar-date="${iso}">${day}</button>`; }
   const monthName=now.toLocaleDateString("es-MX",{month:"long",year:"numeric"});
   const apptRows=todayAppts.length?todayAppts.map(a=>{const c=d.clientes.find(x=>x.id==a.clienteId),s=d.servicios.find(x=>x.id==a.servicioId);return `<div class="appointment-row"><div class="avatar">${initials(c?.nombre)}</div><div><strong>${escapeHTML(c?.nombre||"Cliente")}</strong><small>${escapeHTML(s?.nombre||"Servicio")}</small></div><span class="appointment-time">${escapeHTML(a.hora)}</span>${statusBadge(a.estado)}</div>`}).join(""):`<div class="empty-state">No hay citas para hoy.</div>`;
-  return `<section class="welcome-banner"><div class="welcome-copy"><p class="eyebrow">Tu espacio de bienestar</p><h1>Bienvenido de nuevo,<span>Recepción</span></h1><p>Gestiona SPA ZAMA de manera fácil y eficiente.</p><div class="welcome-note">Un día para cuidar cada detalle.</div></div></section>
+  return `<section class="welcome-banner"><div class="welcome-copy"><p class="eyebrow">Tu espacio de bienestar</p><h1>Bienvenido de nuevo,<span>${escapeHTML(currentUser()?.nombre||"Recepción")}</span></h1><p>Gestiona SPA ZAMA de manera fácil y eficiente.</p><div class="welcome-note">Un día para cuidar cada detalle.</div></div></section>
   <div class="stats-grid">
     ${stat("♙",active,"Clientes registrados","+12% este mes")}
     ${stat("▦",today,"Citas para hoy","+8% esta semana",true)}
@@ -109,7 +110,7 @@ function users(d) {
  * Configuración de solo lectura. Los campos disabled muestran valores fijos.
  * El botón #resetDemo lo atiende app.js y afecta únicamente a localStorage.
  */
-function settings(){return `${header("Configuración","Preferencias generales del sistema y conexión de datos.")}<div class="settings-grid"><section class="card card-pad"><div class="card-heading"><h3>Identidad del negocio</h3></div><p class="muted">SPA ZAMA · Belleza · Bienestar · Equilibrio</p><div class="field"><label>Nombre comercial</label><input value="SPA ZAMA" disabled></div><div class="field"><label>Moneda</label><input value="Peso mexicano (MXN)" disabled></div><p class="muted">La identidad visual utiliza la paleta oficial del proyecto.</p></section><section class="card card-pad"><div class="card-heading"><h3>Conexión de datos</h3></div><p class="muted">La aplicación intenta conectarse a la API local. Si no está disponible, utiliza datos de demostración guardados en este navegador.</p><div class="field"><label>URL base de API</label><input value="http://localhost:3000/api" disabled></div><button class="btn btn-secondary" id="resetDemo">Restablecer datos de demostración</button></section></div>`}
+function settings(){return `${header("Configuración","Preferencias generales del sistema y conexión de datos.")}<div class="settings-grid"><section class="card card-pad"><div class="card-heading"><h3>Identidad del negocio</h3></div><p class="muted">SPA ZAMA · Belleza · Bienestar · Equilibrio</p><div class="field"><label>Nombre comercial</label><input value="SPA ZAMA" disabled></div><div class="field"><label>Moneda</label><input value="Peso mexicano (MXN)" disabled></div><p class="muted">La identidad visual utiliza la paleta oficial del proyecto.</p></section><section class="card card-pad"><div class="card-heading"><h3>Conexión de datos</h3></div><p class="muted">La aplicación intenta conectarse a la API local. Si no está disponible, utiliza datos de demostración guardados en este navegador.</p><div class="field"><label>URL base de API</label><input value="${escapeHTML(API_BASE)}" disabled></div><button class="btn btn-secondary" id="resetDemo">Restablecer datos de demostración</button></section></div>`}
 
 /** Fila vacía de una tabla. cols debe coincidir con el número de encabezados. */
 function emptyRow(cols){return `<tr><td colspan="${cols}"><div class="empty-state"><strong>Sin registros</strong>No hay información para mostrar.</div></td></tr>`}

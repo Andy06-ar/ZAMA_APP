@@ -16,7 +16,7 @@
  * Esos atributos los escriben index.html y las plantillas de views.js.
  */
 import * as API from "./api.js";
-import { $, $$, toast } from "./utils.js";
+import { $, $$, toast, initials } from "./utils.js";
 import { renderPage } from "./views.js";
 import { openForm } from "./forms.js";
 
@@ -29,7 +29,11 @@ let data={clientes:[],citas:[],servicios:[],empleados:[],usuarios:[]};
 const resourcePages=["clientes","citas","servicios","empleados","usuarios"];
 
 /** Vuelve a pedir los recursos y redibuja la página actual. */
-async function refresh(){ for(const r of resourcePages) data[r]=await API.getAll(r); renderPage(page,data); }
+async function refresh(){
+ try{ for(const r of resourcePages) data[r]=await API.getAll(r); }
+ catch(e){ toast(`No se pudieron cargar los datos: ${e.message}`); }
+ renderPage(page,data);
+}
 
 /**
  * Cambia la sección, marca el botón activo, cierra el menú móvil y recarga datos.
@@ -98,6 +102,25 @@ document.addEventListener("change",e=>{
 $("#notificationButton").addEventListener("click",()=>toast("No tienes notificaciones nuevas."));
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("#globalSearch").focus();}if(e.key==="Escape")closeModal();});
 
+/* Cerrar sesión: el Backend PHP lo recibe como un POST de formulario con su token CSRF. */
+$("#logoutButton").addEventListener("click",()=>{
+ const form=document.createElement("form");
+ form.method="post"; form.action=new URL("../logout.php",import.meta.url).href;
+ const input=document.createElement("input");
+ input.type="hidden"; input.name="_csrf"; input.value=API.csrf();
+ form.append(input); document.body.append(form); form.submit();
+});
+
+/* Muestra en la barra lateral y superior a la persona que inició sesión. */
+function showSessionUser(user){
+ $(".sidebar-user strong").textContent=user.nombre;
+ $(".sidebar-user small").textContent=user.rol||"Personal";
+ $(".top-user span:not(.chevron)").textContent=user.nombre;
+ $$(".avatar").forEach(a=>{ if(a.closest(".sidebar-user")||a.closest(".top-user")) a.textContent=initials(user.nombre); });
+}
+
 const connection=await API.initializeApi();
+if(connection.user)showSessionUser(connection.user);
+else $("#logoutButton").hidden=true; /* modo demostración: no hay sesión que cerrar */
 await refresh();
-if(connection.mode==="demo")toast("Modo demostración activo. Configura la API local para sincronizar con SQL.");
+if(connection.mode==="demo")toast("Modo demostración activo. Abre la app desde el servidor PHP (http://localhost/SPA/ZAMA_APP/) para usar la base de datos.");

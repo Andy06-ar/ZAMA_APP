@@ -1,11 +1,19 @@
 /*
  * api.js — capa de acceso a datos del Front-End.
  *
- * Implementado ahora:
- *   - Intenta hablar con una API REST en API_BASE (por defecto http://localhost:3000/api).
- *   - La URL se puede cambiar antes de cargar la app con window.SPAZAMA_API_BASE.
- *   - Si /health no responde, o si una petición posterior falla, activa el modo demostración
- *     y delega la lectura y escritura en store.js (localStorage de este navegador).
+ * Conexión con el Backend PHP (carpeta raíz de SPA, carpeta /api):
+ *   - API_BASE apunta a la carpeta api/ de este mismo proyecto
+ *     (js/api.js -> ../api). Se puede cambiar con window.SPAZAMA_API_BASE.
+ *   - La sesión es la del login de PHP (cookie). Si no hay sesión, se redirige a
+ *     login.php?next=index.html y, tras entrar, se vuelve aquí.
+ *   - GET /health devuelve { authenticated, user, csrf }. El token csrf se envía en la
+ *     cabecera X-CSRF-Token en cada POST, PUT y DELETE.
+ *   - Los errores de la API llegan como { error: "mensaje" } y se lanzan como Error
+ *     para que app.js los muestre en un aviso.
+ *
+ * Modo demostración (solo si /health no responde al arrancar, es decir, no hay Backend):
+ *   delega la lectura y escritura en store.js (localStorage de este navegador).
+ *   Con el Backend conectado NO se cae en silencio a localStorage: un fallo se muestra.
  *
  * Recursos: clientes, citas, servicios, empleados y usuarios.
  * Operaciones: GET /health, GET /{recurso}, POST /{recurso},
@@ -13,15 +21,15 @@
  *
  * Usuarios:
  *   - Campos: nombre, email, rol, activo y password (solo al crear o cambiarla).
- *   - La contraseña viaja al Backend, que debe guardarla con hash. El Backend nunca
- *     debe devolverla en las respuestas.
+ *   - La contraseña viaja al Backend, que la guarda con hash y nunca la devuelve.
  *   - En modo demostración la contraseña NO se guarda en localStorage.
  *
- * Lo importan app.js (arranque y CRUD) y, de forma indirecta, store.js.
+ * Lo importan app.js (arranque y CRUD) y views.js (URL mostrada en Configuración).
  */
 import { loadStore, saveStore } from "./store.js";
 
-const API_BASE = window.SPAZAMA_API_BASE || "http://localhost:3000/api";
+export const API_BASE = (window.SPAZAMA_API_BASE || new URL("../api", import.meta.url).pathname).replace(/\/$/, "");
+const LOGIN_URL = new URL("../login.php?next=index.html", import.meta.url).href;
 const resources = ["clientes", "citas", "servicios", "empleados", "usuarios"];
 
 /* Usuarios de ejemplo para el modo demostración. store.js no necesita cambios. */
@@ -43,64 +51,88 @@ function forLocal(resource, payload) {
   return rest;
 }
 
-/* useDemo en true significa que las siguientes operaciones no vuelven a llamar a la red. */
+/* useDemo en true significa que las operaciones no llaman a la red (no hay Backend). */
 let useDemo = false;
 let demoData = ensureUsers(loadStore());
+
+/* Datos de la sesión devueltos por /health. */
+let csrfToken = "";
+let sessionUser = null;
+
+/** Usuario con sesión iniciada ({ id, nombre, rol }) o null en modo demostración. */
+export function currentUser() { return sessionUser; }
+
+/** Token CSRF vigente, para formularios que se envían fuera de fetch (cerrar sesión). */
+export function csrf() { return csrfToken; }
+
+/** Envía al usuario al login del Backend. La promesa no se resuelve: la página se está yendo. */
+function redirectToLogin() {
+  location.href = LOGIN_URL;
+  return new Promise(() => {});
+}
 
 /**
  * Ejecuta fetch contra API_BASE y devuelve JSON.
  * Una respuesta 204 se trata como éxito sin cuerpo.
+ * 401 redirige al login; otros errores lanzan Error con el mensaje del Backend.
  * @param {string} path Ruta relativa, por ejemplo "/health" o "/clientes/1".
  * @param {RequestInit} [options] Método, cuerpo y cabeceras adicionales.
  * @returns {Promise<object|Array|null>}
  */
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options
-  });
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Error HTTP ${response.status}`);
-  }
+  const method = (options.method || "GET").toUpperCase();
+  const headers = {
+    Accept: "application/json",
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}),
+    ...(options.headers || {})
+  };
+  const response = await fetch(`${API_BASE}${path}`, { credentials: "same-origin", ...options, method, headers });
+
+  if (response.status === 401) return redirectToLogin();
   if (response.status === 204) return null;
-  return response.json();
+
+  const isJson = (response.headers.get("Content-Type") || "").includes("application/json");
+  const body = isJson ? await response.json() : null;
+  if (!response.ok) throw new Error(body?.error || `Error HTTP ${response.status}`);
+  if (!isJson) throw new Error("Respuesta inesperada del servidor.");
+  return body;
 }
 
 /**
- * Comprueba si hay una API respondiendo en /health.
- * No abre una base de datos: solo decide el modo de esta sesión del navegador.
- * @returns {Promise<{mode: "api"|"demo", message: string}>}
+ * Comprueba si hay un Backend respondiendo en /health y si hay sesión.
+ * Sin sesión redirige al login. Si /health no responde, activa el modo demostración.
+ * @returns {Promise<{mode: "api"|"demo", message: string, user?: object}>}
  */
 export async function initializeApi() {
+  let health;
   try {
-    await request("/health");
-    useDemo = false;
-    return { mode: "api", message: "Conectado a la API local" };
+    health = await request("/health");
   } catch {
     useDemo = true;
-    return { mode: "demo", message: "Modo demostración: API local no disponible" };
+    return { mode: "demo", message: "Modo demostración: API no disponible" };
   }
+  if (!health.authenticated) return redirectToLogin();
+  useDemo = false;
+  csrfToken = health.csrf || "";
+  sessionUser = health.user;
+  return { mode: "api", message: "Conectado a la API", user: health.user };
 }
 
 /**
- * Modo activo después de initializeApi o de un fallo posterior.
- * Exportada y todavía no la consulta ninguna vista.
+ * Modo activo: "api" con Backend, "demo" sin él.
  * @returns {"demo"|"api"}
  */
 export function apiMode() { return useDemo ? "demo" : "api"; }
 
 /**
- * Lista un recurso. Si la red falla, pasa a modo demostración y devuelve la copia local.
+ * Lista un recurso.
  * @param {"clientes"|"citas"|"servicios"|"empleados"|"usuarios"} resource
  * @returns {Promise<object[]>}
  */
 export async function getAll(resource) {
   if (!resources.includes(resource)) throw new Error("Recurso no válido");
-  if (!useDemo) {
-    try { return await request(`/${resource}`); }
-    catch { useDemo = true; }
-  }
+  if (!useDemo) return request(`/${resource}`);
   return demoData[resource] || [];
 }
 
@@ -111,11 +143,8 @@ export async function getAll(resource) {
  * @returns {Promise<object>} Registro guardado, con id.
  */
 export async function create(resource, payload) {
-  if (!useDemo) {
-    try { return await request(`/${resource}`, { method:"POST", body:JSON.stringify(payload) }); }
-    catch { useDemo = true; }
-  }
-  const item = { ...forLocal(resource, payload), id: Math.max(0, ...(demoData[resource] || []).map(x=>Number(x.id)||0)) + 1 };
+  if (!useDemo) return request(`/${resource}`, { method: "POST", body: JSON.stringify(payload) });
+  const item = { ...forLocal(resource, payload), id: Math.max(0, ...(demoData[resource] || []).map(x => Number(x.id) || 0)) + 1 };
   demoData[resource].push(item); saveStore(demoData); return item;
 }
 
@@ -127,13 +156,10 @@ export async function create(resource, payload) {
  * @returns {Promise<object>}
  */
 export async function update(resource, id, payload) {
-  if (!useDemo) {
-    try { return await request(`/${resource}/${id}`, { method:"PUT", body:JSON.stringify(payload) }); }
-    catch { useDemo = true; }
-  }
-  const index = demoData[resource].findIndex(x=>String(x.id)===String(id));
+  if (!useDemo) return request(`/${resource}/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+  const index = demoData[resource].findIndex(x => String(x.id) === String(id));
   if (index < 0) throw new Error("Registro no encontrado");
-  demoData[resource][index] = { ...demoData[resource][index], ...forLocal(resource, payload), id:Number(id) };
+  demoData[resource][index] = { ...demoData[resource][index], ...forLocal(resource, payload), id: Number(id) };
   saveStore(demoData); return demoData[resource][index];
 }
 
@@ -144,11 +170,8 @@ export async function update(resource, id, payload) {
  * @returns {Promise<void>}
  */
 export async function remove(resource, id) {
-  if (!useDemo) {
-    try { await request(`/${resource}/${id}`, { method:"DELETE" }); return; }
-    catch { useDemo = true; }
-  }
-  demoData[resource] = demoData[resource].filter(x=>String(x.id)!==String(id));
+  if (!useDemo) { await request(`/${resource}/${id}`, { method: "DELETE" }); return; }
+  demoData[resource] = demoData[resource].filter(x => String(x.id) !== String(id));
   saveStore(demoData);
 }
 
