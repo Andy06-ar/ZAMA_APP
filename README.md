@@ -4,7 +4,9 @@ SPA ZAMA es el Front-End de un sistema administrativo para un spa. Permite consu
 
 La interfaz está construida con HTML5, CSS3 modular y JavaScript en módulos ES. No usa framework ni dependencias de npm. La paleta, la tipografía y la distribución siguen la identidad visual del proyecto.
 
-En esta etapa el trabajo colaborativo está centrado en el Front-End. La base de datos y el Backend todavía no forman parte del repositorio y serán incorporados después por otros integrantes. La aplicación se puede usar completa en modo demostración, con datos de ejemplo guardados en el navegador.
+> **Actualización: el Front-End ya está conectado al Backend PHP.** Ver la sección [Conexión con el Backend PHP](#conexión-con-el-backend-php-carpeta-raíz-de-spa). Las secciones posteriores que describen la API como "prevista", el puerto 3000 o el respaldo silencioso a `localStorage` quedaron superadas por ella; el modo demostración solo se activa si no hay Backend.
+
+La aplicación sigue pudiendo usarse completa en modo demostración, con datos de ejemplo guardados en el navegador, cuando no hay Backend.
 
 ## Objetivo
 
@@ -186,7 +188,50 @@ El script es una referencia temporal. Ejecutarlo en un MySQL local no conecta la
 
 Diferencia a tener en cuenta al integrar: el JavaScript usa `clienteId`, `servicioId` y `empleadoId` en camelCase, y el SQL usa `cliente_id`, `servicio_id` y `empleado_id`. `created_at` existe en la propuesta y la interfaz no lo envía ni lo muestra.
 
-## Integración prevista con la API y el Backend
+## Conexión con el Backend PHP
+
+El Backend vive en esta misma carpeta (el repositorio) y usa la base MySQL `spa`. El front lo consume a través de `api/`.
+
+```text
+js/api.js ──fetch──▶ api/index.php ──▶ includes/api_resources.php ──PDO──▶ MySQL `spa`
+   (cookie de sesión PHP + cabecera X-CSRF-Token)           (credenciales en .env)
+```
+
+**Cómo ejecutarlo:** con Apache y MySQL de XAMPP encendidos, abrir `http://localhost/SPA/ZAMA_APP/`. Sin sesión redirige a `login.php?next=index.html` y, tras entrar, regresa al front. Las únicas páginas PHP con formulario son `login.php` y `registro.php`; todo el CRUD se hace desde el front vía `api/`. Copia `.env.example` a `.env` y ajusta la base de datos. No sirvas esta carpeta con `python -m http.server`: sin PHP no hay API y la app cae en modo demostración.
+
+**Sesión y seguridad**
+- La sesión es la misma del login PHP (cookie). `GET /api/health` devuelve `{ authenticated, user, csrf }`; `api.js` guarda el token y lo manda en `X-CSRF-Token` en cada POST, PUT y DELETE.
+- Sin sesión, la API responde 401 y el front redirige al login. Un usuario desactivado pierde la sesión.
+- Los errores llegan como `{ "error": "mensaje" }` (422 validación, 409 conflicto o registro en uso, 403 permisos) y el front los muestra en un aviso. Con el Backend conectado ya no se cae en silencio a `localStorage`.
+- Las cuentas (`usuarios`) solo las gestiona un Administrador. Nadie puede eliminarse ni desactivarse a sí mismo.
+- "Salir" envía un POST a `logout.php` con el token.
+
+**Correspondencia recurso ↔ base de datos**
+
+| Recurso del front | Tabla(s) | Notas |
+|---|---|---|
+| `clientes` | `Cliente` | `telefono` ↔ `numero`. |
+| `servicios` | `Producto` + `Categoria` | `categoria` viaja como nombre; si no existe se crea. |
+| `empleados` | `Usuarios` | Todo el personal. Los creados aquí no tienen acceso (`rol` NULL, contraseña inutilizable). |
+| `usuarios` | `Usuarios` con `rol` | Cuentas con acceso. `rol`: Administrador, Gerente o Recepción. La contraseña se guarda con hash y nunca se devuelve. |
+| `citas` | `Cita` + `Cita_Servicio` | `clienteId`, `servicioId` y `empleadoId` ↔ `id_cliente`, `id_Producto` y `id_usuarios`. La API maneja un servicio por cita; las áreas (`Cita_Area`) ya no tienen interfaz (se eliminaron los formularios PHP de la versión base). El estado `en_proceso` (solo en la BD) se muestra como Confirmada. |
+
+Reglas del Backend: no se permiten dos citas activas del mismo empleado a la misma fecha y hora (409), y no se elimina un cliente, servicio o empleado con citas asociadas (409). `database/schema.sql` queda solo como referencia histórica: el esquema real, con todas las migraciones ya incorporadas, es `database/database.sql`.
+
+## Puesta en producción
+
+1. **Servidor:** Apache con `mod_rewrite`, `mod_headers` y `AllowOverride All` (los `.htaccess` protegen `.env`, `includes/`, `vendor/`, `docs/`, `database/` y añaden cabeceras de seguridad y CSP), PHP 8.1+ con `pdo_mysql`, y MySQL/MariaDB.
+2. **Código:** subir el repositorio y ejecutar `composer install --no-dev --optimize-autoloader` (`vendor/` no se versiona).
+3. **Base de datos:** crear la base con `database/Schema_Prod.sql`. Ese script incluye datos de ejemplo con la contraseña `spa123`: antes de abrir el sitio al público, entrar como Administrador (sección Usuarios), cambiar la contraseña de `ana@spa.com` y `carlos@spa.com` (o eliminarlas tras crear tus propias cuentas) y borrar los clientes y citas de prueba.
+4. **`.env`** (copiar de `.env.example`):
+   - `APP_URL` con la URL pública y `https://` (activa la cookie de sesión `Secure`).
+   - `APP_DEBUG=false` y `ALLOW_REGISTRATION=false` (valores por defecto).
+   - Un usuario MySQL propio con permisos solo sobre la base `spa`, con contraseña fuerte. No usar `root`.
+5. **HTTPS:** obligatorio. Con el sitio ya en HTTPS, descomentar la línea `Strict-Transport-Security` del `.htaccess`.
+6. **Cuentas:** el registro público está apagado; los usuarios con acceso los crea un Administrador desde el panel. El login se bloquea 15 minutos tras 5 intentos fallidos por IP y correo.
+7. **Respaldo:** programar un `mysqldump` periódico de la base `spa`.
+
+## Integración prevista con la API y el Backend (histórico)
 
 `js/api.js` es la única puerta de datos de la interfaz. La URL base es `http://localhost:3000/api`, salvo que antes de cargar `app.js` se defina:
 
