@@ -7,24 +7,45 @@
  *   - Si /health no responde, o si una petición posterior falla, activa el modo demostración
  *     y delega la lectura y escritura en store.js (localStorage de este navegador).
  *
- * Pendiente de integración:
- *   - En este repositorio no hay servidor, controladores ni conexión con MySQL.
- *   - Las rutas que construye request() son el contrato que el cliente ya está preparado
- *     para consumir. No confirman que esos recursos existan en un Backend.
- *   - Recursos previstos: clientes, citas, servicios y empleados.
- *   - Operaciones previstas: GET /health, GET /{recurso}, POST /{recurso},
- *     PUT /{recurso}/{id} y DELETE /{recurso}/{id}.
+ * Recursos: clientes, citas, servicios, empleados y usuarios.
+ * Operaciones: GET /health, GET /{recurso}, POST /{recurso},
+ *              PUT /{recurso}/{id} y DELETE /{recurso}/{id}.
+ *
+ * Usuarios:
+ *   - Campos: nombre, email, rol, activo y password (solo al crear o cambiarla).
+ *   - La contraseña viaja al Backend, que debe guardarla con hash. El Backend nunca
+ *     debe devolverla en las respuestas.
+ *   - En modo demostración la contraseña NO se guarda en localStorage.
  *
  * Lo importan app.js (arranque y CRUD) y, de forma indirecta, store.js.
  */
 import { loadStore, saveStore } from "./store.js";
 
 const API_BASE = window.SPAZAMA_API_BASE || "http://localhost:3000/api";
-const resources = ["clientes", "citas", "servicios", "empleados"];
+const resources = ["clientes", "citas", "servicios", "empleados", "usuarios"];
+
+/* Usuarios de ejemplo para el modo demostración. store.js no necesita cambios. */
+const defaultUsers = [
+  { id: 1, nombre: "Administrador ZAMA", email: "admin@spazama.mx", rol: "Administrador", activo: true },
+  { id: 2, nombre: "Recepción", email: "recepcion@spazama.mx", rol: "Recepción", activo: true }
+];
+
+/** Garantiza que la copia local tenga el arreglo de usuarios. */
+function ensureUsers(d) {
+  if (!Array.isArray(d.usuarios)) d.usuarios = defaultUsers.map(u => ({ ...u }));
+  return d;
+}
+
+/** Quita la contraseña antes de guardar un usuario en localStorage. */
+function forLocal(resource, payload) {
+  if (resource !== "usuarios") return payload;
+  const { password, ...rest } = payload;
+  return rest;
+}
 
 /* useDemo en true significa que las siguientes operaciones no vuelven a llamar a la red. */
 let useDemo = false;
-let demoData = loadStore();
+let demoData = ensureUsers(loadStore());
 
 /**
  * Ejecuta fetch contra API_BASE y devuelve JSON.
@@ -71,7 +92,7 @@ export function apiMode() { return useDemo ? "demo" : "api"; }
 
 /**
  * Lista un recurso. Si la red falla, pasa a modo demostración y devuelve la copia local.
- * @param {"clientes"|"citas"|"servicios"|"empleados"} resource
+ * @param {"clientes"|"citas"|"servicios"|"empleados"|"usuarios"} resource
  * @returns {Promise<object[]>}
  */
 export async function getAll(resource) {
@@ -94,7 +115,7 @@ export async function create(resource, payload) {
     try { return await request(`/${resource}`, { method:"POST", body:JSON.stringify(payload) }); }
     catch { useDemo = true; }
   }
-  const item = { ...payload, id: Math.max(0, ...(demoData[resource] || []).map(x=>Number(x.id)||0)) + 1 };
+  const item = { ...forLocal(resource, payload), id: Math.max(0, ...(demoData[resource] || []).map(x=>Number(x.id)||0)) + 1 };
   demoData[resource].push(item); saveStore(demoData); return item;
 }
 
@@ -112,7 +133,7 @@ export async function update(resource, id, payload) {
   }
   const index = demoData[resource].findIndex(x=>String(x.id)===String(id));
   if (index < 0) throw new Error("Registro no encontrado");
-  demoData[resource][index] = { ...demoData[resource][index], ...payload, id:Number(id) };
+  demoData[resource][index] = { ...demoData[resource][index], ...forLocal(resource, payload), id:Number(id) };
   saveStore(demoData); return demoData[resource][index];
 }
 
@@ -135,4 +156,4 @@ export async function remove(resource, id) {
  * Vuelve a leer localStorage en la copia en memoria.
  * Exportada y todavía no la usa app.js.
  */
-export async function refreshDemo() { demoData = loadStore(); }
+export async function refreshDemo() { demoData = ensureUsers(loadStore()); }

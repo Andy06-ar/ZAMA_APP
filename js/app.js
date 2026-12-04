@@ -3,7 +3,7 @@
  *
  * Arranque:
  *   1. initializeApi decide si esta sesión usa la API o el modo demostración.
- *   2. refresh carga los cuatro recursos y views.renderPage pinta la sección actual.
+ *   2. refresh carga los cinco recursos y views.renderPage pinta la sección actual.
  *
  * Comunicación entre módulos:
  *   - api.js lee y escribe (API preparada o localStorage).
@@ -20,15 +20,15 @@ import { $, $$, toast } from "./utils.js";
 import { renderPage } from "./views.js";
 import { openForm } from "./forms.js";
 
-/** Sección visible. Valores: dashboard, clientes, citas, servicios, empleados, configuracion. */
+/** Sección visible. Valores: dashboard, clientes, citas, servicios, empleados, usuarios, configuracion. */
 let page="dashboard";
 
-/** Copia en memoria de los cuatro listados. Se reemplaza completa en cada refresh. */
-let data={clientes:[],citas:[],servicios:[],empleados:[]};
+/** Copia en memoria de los listados. Se reemplaza completa en cada refresh. */
+let data={clientes:[],citas:[],servicios:[],empleados:[],usuarios:[]};
 
-const resourcePages=["clientes","citas","servicios","empleados"];
+const resourcePages=["clientes","citas","servicios","empleados","usuarios"];
 
-/** Vuelve a pedir los cuatro recursos y redibuja la página actual. */
+/** Vuelve a pedir los recursos y redibuja la página actual. */
 async function refresh(){ for(const r of resourcePages) data[r]=await API.getAll(r); renderPage(page,data); }
 
 /**
@@ -40,10 +40,10 @@ function navigate(next){page=next; $$(".nav-item[data-page]").forEach(b=>b.class
 function closeModal(){ $("#modalBackdrop").hidden=true; }
 
 /** Alta. El callback persiste, cierra el modal, refresca y avisa. */
-function openAdd(resource){openForm(resource,null,data,async payload=>{await API.create(resource,payload);closeModal();await refresh();toast("Registro guardado correctamente.");});}
+function openAdd(resource){openForm(resource,null,data,async payload=>{try{await API.create(resource,payload);closeModal();await refresh();toast("Registro guardado correctamente.");}catch(e){toast(e.message);}});}
 
 /** Edición. Si el id no está en la copia en memoria, no abre el modal. */
-function openEdit(resource,id){const record=data[resource].find(x=>String(x.id)===String(id));if(!record)return;openForm(resource,record,data,async payload=>{await API.update(resource,id,payload);closeModal();await refresh();toast("Cambios guardados correctamente.");});}
+function openEdit(resource,id){const record=data[resource].find(x=>String(x.id)===String(id));if(!record)return;openForm(resource,record,data,async payload=>{try{await API.update(resource,id,payload);closeModal();await refresh();toast("Cambios guardados correctamente.");}catch(e){toast(e.message);}});}
 
 /**
  * Baja con confirmación del navegador.
@@ -51,7 +51,7 @@ function openEdit(resource,id){const record=data[resource].find(x=>String(x.id)=
  * @param {string} id
  */
 async function deleteRecord(resource,id){
- const label={clientes:"cliente",citas:"cita",servicios:"servicio",empleados:"empleado"}[resource];
+ const label={clientes:"cliente",citas:"cita",servicios:"servicio",empleados:"empleado",usuarios:"usuario"}[resource];
  if(!confirm(`¿Deseas eliminar este ${label}? Esta acción no se puede deshacer.`))return;
  try{await API.remove(resource,id);await refresh();toast("Registro eliminado.");}catch(e){toast(e.message);}
 }
@@ -81,7 +81,7 @@ document.addEventListener("input",e=>{
  }
  /*
   * Búsqueda global: si algún cliente, servicio o empleado contiene el texto,
-  * navega a esa sección. No filtra la vista de destino ni revisa las citas.
+  * navega a esa sección. No filtra la vista de destino ni revisa las citas ni los usuarios.
   * El orden de preferencia es clientes, luego servicios, luego empleados.
   */
  if(e.target.id==="globalSearch" && e.target.value.trim()){

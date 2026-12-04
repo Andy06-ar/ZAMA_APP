@@ -10,16 +10,16 @@
  */
 import { $, money, dateLabel, initials, escapeHTML, todayISO, statusBadge } from "./utils.js";
 
-const titleMap = {dashboard:"Dashboard",clientes:"Clientes",citas:"Citas",servicios:"Servicios",empleados:"Empleados",configuracion:"Configuración"};
+const titleMap = {dashboard:"Dashboard",clientes:"Clientes",citas:"Citas",servicios:"Servicios",empleados:"Empleados",usuarios:"Usuarios",configuracion:"Configuración"};
 
 /**
  * Dibuja la sección solicitada.
  * @param {string} page Clave de navegación.
- * @param {{clientes: object[], citas: object[], servicios: object[], empleados: object[]}} data
+ * @param {{clientes: object[], citas: object[], servicios: object[], empleados: object[], usuarios: object[]}} data
  */
 export function renderPage(page, data) {
   const root=$("#appContent");
-  root.innerHTML = page==="dashboard" ? dashboard(data) : page==="citas" ? appointments(data) : page==="clientes" ? clients(data) : page==="servicios" ? services(data) : page==="empleados" ? employees(data) : settings();
+  root.innerHTML = page==="dashboard" ? dashboard(data) : page==="citas" ? appointments(data) : page==="clientes" ? clients(data) : page==="servicios" ? services(data) : page==="empleados" ? employees(data) : page==="usuarios" ? users(data) : settings();
   document.title=`${titleMap[page]||"SPA ZAMA"} | SPA ZAMA`;
 }
 
@@ -93,6 +93,16 @@ function services(d) {
 function employees(d) {
   const cards=d.empleados.map(e=>`<article class="card employee-card"><div class="avatar">${initials(e.nombre)}</div><div class="card-heading"><span class="badge ${e.activo===false?"badge-inactivo":"badge-activo"}">${e.activo===false?"Inactivo":"Activo"}</span><div class="row-actions"><button data-edit="empleados" data-id="${e.id}">Editar</button><button data-delete="empleados" data-id="${e.id}">Eliminar</button></div></div><h3>${escapeHTML(e.nombre)}</h3><p>${escapeHTML(e.puesto)} · ${escapeHTML(e.especialidad)}</p><p>${escapeHTML(e.email)}<br>${escapeHTML(e.telefono)}<br>Horario: ${escapeHTML(e.horario)}</p></article>`).join("");
   return `${header("Empleados","Consulta al equipo, sus especialidades y horarios.",`<button class="btn btn-primary" data-add="empleados">＋ Nuevo empleado</button>`)}<div class="toolbar"><input class="filter-search" id="tableSearch" placeholder="Buscar empleado..."><span class="muted">${d.empleados.length} integrantes</span></div><div class="employee-grid" id="employeeGrid">${cards||`<div class="card empty-state">No hay empleados registrados.</div>`}</div>`;
+}
+
+/**
+ * Listado de usuarios del sistema (quienes inician sesión), distinto de clientes y empleados.
+ * Nunca muestra contraseñas. El buscador de tableSearch filtra las filas de #filterRows.
+ */
+function users(d) {
+  const rows=(d.usuarios||[]).map(u=>`<tr><td><div class="person-cell"><div class="avatar">${initials(u.nombre)}</div><div><strong>${escapeHTML(u.nombre)}</strong><small>${escapeHTML(u.email||"Sin correo")}</small></div></div></td><td>${escapeHTML(u.rol||"—")}</td><td><span class="badge ${u.activo===false?"badge-inactivo":"badge-activo"}">${u.activo===false?"Inactivo":"Activo"}</span></td><td><div class="row-actions"><button data-edit="usuarios" data-id="${u.id}">Editar</button><button data-delete="usuarios" data-id="${u.id}">Eliminar</button></div></td></tr>`).join("");
+  return `${header("Usuarios","Administra quién tiene acceso al sistema y con qué rol.",`<button class="btn btn-primary" data-add="usuarios">＋ Nuevo usuario</button>`)}
+  <section class="card page-card"><div class="toolbar"><div class="toolbar-left"><input class="filter-search" id="tableSearch" placeholder="Buscar por nombre, correo o rol..."></div><div class="toolbar-right"><span class="muted">${(d.usuarios||[]).length} usuarios</span></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="filterRows">${rows||emptyRow(4)}</tbody></table></div></section>`;
 }
 
 /*
