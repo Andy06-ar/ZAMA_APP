@@ -60,7 +60,7 @@ function dashboard(d) {
     </div></section>
   </div>
   <div class="dashboard-bottom">
-    <section class="card card-pad"><div class="card-heading"><div><h3>Servicios más reservados</h3><p>Distribución ilustrativa</p></div></div><div class="donut-wrap"><div class="donut"></div><div class="legend">${legend("Masajes","62%","#4F6A57")}${legend("Faciales","22%","#DCCFC0")}${legend("Corporales","10%","#B8C0A8")}${legend("Otros","6%","#E9DED1")}</div></div></section>
+    <section class="card card-pad"><div class="card-heading"><div><h3>Servicios más reservados</h3><p>Distribución ilustrativa</p></div></div><div class="donut-wrap"><div class="donut"></div><div class="legend">${legend("Masajes","62%","#D4AF37")}${legend("Faciales","22%","#F0D78C")}${legend("Corporales","10%","#A67C37")}${legend("Otros","6%","#C4BBA5")}</div></div></section>
     <section class="card card-pad"><div class="card-heading"><div><h3>Actividad reciente</h3><p>Movimientos del sistema</p></div></div><div class="activity-list"><div class="activity-item"><i class="activity-line"></i><div>Nueva cita agendada<small>Hace 15 minutos</small></div></div><div class="activity-item"><i class="activity-line"></i><div>Cliente registrado<small>Hace 1 hora</small></div></div><div class="activity-item"><i class="activity-line"></i><div>Servicio actualizado<small>Hace 2 horas</small></div></div></div></section>
     <section class="welcome-banner" style="min-height:190px;margin:0;align-items:flex-end"><div class="welcome-copy"><p class="eyebrow">SPA ZAMA</p><h1 style="font-size:29px">Cuidamos de ti</h1><p>Bienestar en cada detalle.</p></div></section>
   </div>`;
